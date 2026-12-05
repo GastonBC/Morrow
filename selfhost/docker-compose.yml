@@ -1,0 +1,23 @@
+# from the repository root:  docker compose -f selfhost/docker-compose.yml up -d --build
+services:
+  morrow:
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile
+    image: morrow:latest
+    container_name: morrow
+    user: 1000:1000
+    ports:
+      - "7777:3000"
+    environment:
+      # MORROW_USER: morrow
+      # MORROW_PASSWORD: change-me        # required if the port is reachable by anyone else
+      VAULT_NAME: Morrow
+    restart: unless-stopped
+    volumes:
+      # your notes are plain markdown files in ./data/vault, backups land in ./data/backups
+      - ./data:/data
+
+networks:
+  morrow_net:
+    name: morrow_net

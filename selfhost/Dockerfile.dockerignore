@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-mcp
+.git
+src-tauri/target
+src-tauri/gen
+selfhost/data
