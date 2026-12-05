@@ -13,6 +13,14 @@ if (!srcDir) {
   process.exit(1);
 }
 
+// which Morrow this is, so a build log says what was patched
+try {
+  const pkg = JSON.parse(fs.readFileSync(path.join(srcDir === repo ? repo : path.dirname(srcDir), 'package.json'), 'utf8'));
+  console.log(`patching Morrow ${pkg.version}`);
+} catch {
+  console.log('patching Morrow (version unknown)');
+}
+
 // copy the new file
 fs.copyFileSync(path.join(here, 'overlay/src/app/platform/web.ts'), path.join(srcDir, 'app/platform/web.ts'));
 console.log('added   app/platform/web.ts');

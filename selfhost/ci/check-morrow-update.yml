@@ -1,0 +1,84 @@
+# Optional. Put this in a GitHub repository that holds your selfhost/ folder at its root, as
+# .github/workflows/check-morrow-update.yml. Once a week (and on demand) it takes the newest Morrow release,
+# adds selfhost/ to it and runs every check, so you hear about a breaking update by email before you update
+# anything. Nothing here touches your server.
+name: Check Morrow update
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Morrow tag, branch or commit (empty = newest tag)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM: https://github.com/Aarav2709/Morrow.git
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: mine
+
+      - name: Take the Morrow release and add selfhost/
+        run: |
+          git clone --quiet "$UPSTREAM" upstream
+          cd upstream
+          REF="${{ inputs.ref }}"
+          [ -n "$REF" ] || REF="$(git tag --sort=-v:refname | head -1)"
+          [ -n "$REF" ] || REF="$(git rev-parse HEAD)"
+          git checkout --quiet "$REF"
+          echo "Checking Morrow at $REF"
+          rm -rf selfhost
+          cp -r ../mine/selfhost selfhost
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # the first two say what changed and name the files to read, the rest says whether it still builds and works
+      - name: Did the code the server copies change?
+        working-directory: upstream
+        run: node selfhost/check-upstream.mjs .
+
+      - name: Does web.ts still cover the interface?
+        if: always()
+        working-directory: upstream
+        run: node selfhost/check-bridge.mjs .
+
+      - name: Install
+        if: always()
+        working-directory: upstream
+        run: npm ci
+
+      - name: Add the self-host overlay
+        working-directory: upstream
+        run: node selfhost/apply.mjs .
+
+      - name: Types
+        working-directory: upstream
+        run: npm run typecheck
+
+      - name: Tests
+        working-directory: upstream
+        run: npm test
+
+      - name: Build
+        working-directory: upstream
+        run: npx vite build
+
+      - name: Start the server and run the smoke test
+        working-directory: upstream
+        run: |
+          mkdir -p /tmp/vault /tmp/data
+          VAULT_DIR=/tmp/vault DATA_DIR=/tmp/data STATIC_DIR="$PWD/dist" PORT=7790 HOST=127.0.0.1 node selfhost/server/server.mjs &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:7790/healthz && break; sleep 1; done
+          node selfhost/smoke-test.mjs http://127.0.0.1:7790

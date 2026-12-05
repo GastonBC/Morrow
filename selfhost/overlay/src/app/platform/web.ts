@@ -152,8 +152,28 @@ function vaultApi(): DesktopVaultApi {
   };
 }
 
+// browsers only give crypto.randomUUID to secure pages (https or localhost). opened over plain http on a
+// network address it is missing, and the editor's version history, which calls it on every save, would throw
+// and the save would retry forever. getRandomValues has no such limit, so a v4 uuid is made from that
+function ensureRandomUuid(): void {
+  if (typeof crypto === 'undefined' || typeof crypto.randomUUID === 'function') return;
+  const hex = (byte: number) => byte.toString(16).padStart(2, '0');
+  Object.defineProperty(crypto, 'randomUUID', {
+    configurable: true,
+    writable: true,
+    value: (): string => {
+      const b = crypto.getRandomValues(new Uint8Array(16));
+      b[6] = (b[6]! & 0x0f) | 0x40;
+      b[8] = (b[8]! & 0x3f) | 0x80;
+      const h = Array.from(b, hex).join('');
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    },
+  });
+}
+
 export function webBridge(): DesktopBridge | null {
   if (typeof window === 'undefined' || !window.__MORROW_SERVER__) return null;
+  ensureRandomUuid();
   const fetchText = async (kind: string, url: string) => {
     const response = await fetch(`/api/fetch?kind=${kind}&url=${encodeURIComponent(url)}`, { credentials: 'same-origin' });
     if (!response.ok) throw await failure(response);

@@ -13,6 +13,7 @@ services:
       # MORROW_USER: morrow
       # MORROW_PASSWORD: change-me        # required if the port is reachable by anyone else
       VAULT_NAME: Morrow
+      # MORROW_REMOVED_KEEP_DAYS: 30     # how long removed attachments wait in ./data/removed, 0 keeps them
     restart: unless-stopped
     volumes:
       # your notes are plain markdown files in ./data/vault, backups land in ./data/backups

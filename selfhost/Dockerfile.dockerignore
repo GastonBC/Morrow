@@ -5,3 +5,4 @@ dist-mcp
 src-tauri/target
 src-tauri/gen
 selfhost/data
+selfhost/backups

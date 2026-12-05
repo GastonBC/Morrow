@@ -1,0 +1,11 @@
+{
+  "morrow": "2.3.0",
+  "commit": "3a90fd2a914fb685018349bc20dd773a38a57674",
+  "files": {
+    "src-tauri/src/vault.rs": "5544d8b165739163",
+    "src/storage/vaultBridge.ts": "02b62d30d518074f",
+    "src/core/vault/plan.ts": "93f8692ecdf51210",
+    "src/app/platform/desktop.ts": "92b1fc330a13dce8",
+    "src/app/platform/files.ts": "917140900992bc7d"
+  }
+}

@@ -11,6 +11,7 @@
 //   MORROW_PASSWORD  turns on HTTP basic auth (strongly recommended)
 //   MORROW_USER      the basic auth user name                            default morrow
 //   VAULT_NAME       the name the sidebar shows for the vault            default the folder's name
+//   MORROW_REMOVED_KEEP_DAYS  how long removed attachments wait in DATA_DIR/removed, 0 keeps them  default 30
 //   MORROW_CSP=off   skips the content security policy, only if something legitimate is blocked
 //   MORROW_ALLOW_PRIVATE_FETCH=1  lets link previews reach private network addresses
 import http from 'node:http';
@@ -30,7 +31,17 @@ const STATIC = path.resolve(process.env.STATIC_DIR || './dist');
 const USER = process.env.MORROW_USER || 'morrow';
 const PASSWORD = process.env.MORROW_PASSWORD || '';
 const ALLOW_PRIVATE = process.env.MORROW_ALLOW_PRIVATE_FETCH === '1';
-const VERSION = process.env.MORROW_VERSION || 'self-hosted';
+// the image build writes the Morrow version it was built from next to the server
+function readVersion() {
+  if (process.env.MORROW_VERSION) return process.env.MORROW_VERSION;
+  try {
+    return fs.readFileSync(path.join(import.meta.dirname, '..', 'version'), 'utf8').trim() || 'self-hosted';
+  } catch {
+    return 'self-hosted';
+  }
+}
+const VERSION = readVersion();
+const REMOVED_KEEP_DAYS = Number(process.env.MORROW_REMOVED_KEEP_DAYS ?? 30);
 
 const TRASH_DIR = '.trash';
 const MORROW_DIR = '.morrow';
@@ -249,6 +260,20 @@ async function apply(ops) {
     if (!result.ok) break; // stops at the first failure, one entry per attempt
   }
   return results;
+}
+
+// ---------------------------------------------------------------- removed files
+
+// removed attachments wait in DATA_DIR/removed/<time>/, this deletes the ones older than the keep time
+async function purgeRemoved() {
+  if (!(REMOVED_KEEP_DAYS > 0)) return;
+  const dir = path.join(DATA, 'removed');
+  const cutoff = Date.now() - REMOVED_KEEP_DAYS * 86_400_000;
+  for (const name of await fsp.readdir(dir).catch(() => [])) {
+    const full = path.join(dir, name);
+    const stat = await fsp.stat(full).catch(() => null);
+    if (stat && stat.mtimeMs < cutoff) await fsp.rm(full, { recursive: true, force: true });
+  }
 }
 
 // ---------------------------------------------------------------- listing
@@ -673,6 +698,9 @@ server.listen(PORT, HOST, () => {
   console.log(`Morrow listening on http://${HOST}:${PORT}`);
   console.log(`  vault:  ${ROOT}`);
   console.log(`  static: ${STATIC}`);
+  console.log(`  morrow: ${VERSION}`);
   if (!PASSWORD) console.warn('  WARNING: MORROW_PASSWORD is not set, anyone who can reach this port can read and change your notes.');
 });
 startWatching();
+void purgeRemoved();
+setInterval(() => void purgeRemoved(), 24 * 3_600_000).unref();

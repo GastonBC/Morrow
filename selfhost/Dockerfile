@@ -5,7 +5,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci || npm install
 COPY . .
-RUN node selfhost/apply.mjs .
+# the version goes next to the server so it can report it
+RUN node selfhost/apply.mjs . && node -p "require('./package.json').version" > /version
 # vite alone, the desktop shell (tauri) is not needed for the web build
 RUN npx vite build
 
@@ -18,6 +19,7 @@ ENV NODE_ENV=production \
     STATIC_DIR=/app/dist
 COPY --from=build /app/dist ./dist
 COPY selfhost/server ./server
+COPY --from=build /version ./version
 RUN mkdir -p /data && chown -R node:node /data
 USER node
 VOLUME /data

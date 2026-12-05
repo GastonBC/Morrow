@@ -1,0 +1,22 @@
+# HTTPS in front of Morrow with Caddy. Caddy gets and renews the certificate by itself.
+# Browsers give the clipboard and notifications to https pages only, so this is worth doing.
+#
+# 1. Point a (sub)domain at this machine, or use a local name with `tls internal`.
+# 2. Put Caddy on the same docker network as Morrow (`morrow_net` in docker-compose.yml) and replace the
+#    port mapping in the compose file with `expose: ["3000"]` so only Caddy can reach Morrow.
+# 3. Keep MORROW_PASSWORD set in the compose file: that is the login. (Caddy's basicauth would use the same
+#    Authorization header, so use one or the other, not both.)
+
+notes.example.com {
+	encode zstd gzip
+
+	reverse_proxy morrow:3000 {
+		# live updates (server sent events) must not be held back
+		flush_interval -1
+	}
+
+	# larger uploads than the default are fine, Morrow allows files up to 512 MB
+	request_body {
+		max_size 512MB
+	}
+}
